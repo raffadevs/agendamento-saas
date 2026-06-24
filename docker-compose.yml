@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+
+  postgres:
+    image: postgres:15
+    container_name: agendamento-postgres
+    environment:
+      POSTGRES_DB: agendamentodb
+      POSTGRES_USER: rafael
+      POSTGRES_PASSWORD: rafael123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - agendamento-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rafael -d agendamentodb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: agendamento-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - agendamento-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: agendamento-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/agendamentodb
+      SPRING_DATASOURCE_USERNAME: rafael
+      SPRING_DATASOURCE_PASSWORD: rafael123
+      SPRING_REDIS_HOST: redis
+      JWT_SECRET: minhachavesecretasupersegura1234567890abcdef
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - agendamento-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  agendamento-net:
+    driver: bridge
